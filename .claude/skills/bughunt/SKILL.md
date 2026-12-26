@@ -14,11 +14,8 @@ bug fixed here also leaves a check behind.
 
 - Run `scripts/verify/refs.py` and `scripts/verify/smoke.py` first and say what they
   printed. A failure there is the first finding.
-- Read the systems touched by the last commits (`git log --oneline -15`) before the rest:
-  new code is where new bugs are.
-- For every candidate, find the path that triggers it in play. Reproduce it through
-  `scripts/verify/harness.py` when it can be reached headless, and say which findings were
-  reproduced and which were only read. A finding that turns out wrong is dropped, not fixed.
+- Reproduce each finding through `scripts/verify/harness.py` when it can be reached headless,
+  and say which were reproduced and which were only read.
 - Anything the player sees (layout, text, an icon) is checked by drawing a real frame
   through the harness and reading the PNG back, never by reasoning about the draw code.
 
@@ -41,5 +38,5 @@ unless he started this with /solo.
 
 ## 4. Report
 
-What changed, per fix, with the files each one touched, so `/wrap-up` can commit unrelated
+What changed, per fix, with the files each one touched, so `/wrapup` can commit unrelated
 fixes separately instead of one commit whose subject is a list.
