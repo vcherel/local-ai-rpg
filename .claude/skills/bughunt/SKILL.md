@@ -14,6 +14,9 @@ bug fixed here also leaves a check behind.
 
 - Run `scripts/verify/refs.py` and `scripts/verify/smoke.py` first and say what they
   printed. A failure there is the first finding.
+- Run `scripts/verify/fuzz.py` with seeds nobody has used yet (`--seeds`, under a minute
+  for four at once). Whatever it finds is a lead to reproduce and explain, not yet a bug:
+  the script itself can be what is wrong.
 - Reproduce each finding through `scripts/verify/harness.py` when it can be reached headless,
   and say which were reproduced and which were only read.
 - Anything the player sees (layout, text, an icon) is checked by drawing a real frame
@@ -31,9 +34,11 @@ unless he started this with /solo.
 - For each fix, ask whether its bug belongs to a class a check could catch: an invariant
   about the world after N frames or after a save and a reload goes in `smoke.py`
   (`check`, `check_quests`), a rule about code shape goes in `refs.py`. Add the check, then
-  prove it by putting the bug back and watching the check fail. Say which fixes got a check
+  prove it with `scripts/verify/mutant.py`: `--ref HEAD` before the fixes are committed runs
+  every check on the old code, `--replace FILE OLD NEW` puts one bug back alone. RAISED is
+  not proof, only CAUGHT is. A bug set up by hand goes in `staged.py`. Say which fixes got a check
   and why the others could not.
-- Run `refs.py`, `smoke.py`, and `render_diff.py` if anything draws, and report what they
+- Run `refs.py`, `smoke.py`, `fuzz.py`, and `render_diff.py` if anything draws, and report what they
   printed.
 
 ## 4. Report

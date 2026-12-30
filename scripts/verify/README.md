@@ -7,6 +7,8 @@ steps that.
 
     uv run python scripts/verify/refs.py            # every module parses, every self.x() resolves
     uv run python scripts/verify/smoke.py           # 900 frames with quests handed out, then a reload
+    uv run python scripts/verify/fuzz.py            # random playthroughs, one per seed
+    uv run python scripts/verify/mutant.py --ref R  # do the checks fail on the code at R?
     uv run python scripts/verify/render_diff.py     # this tree against HEAD, pixel by pixel
     uv run python scripts/verify/frame_profile.py   # where a frame goes
     uv run python scripts/verify/spawn_rates.py     # what the world would roll, as a table
@@ -17,7 +19,9 @@ steps that.
 catch a file truncated by a bad write, a call left behind by a deleted method, and a world
 that stops making sense a few hundred frames in. `smoke.py` ends on the situations in
 `staged.py`: one per bug shipped once that a plain run would never walk into, which is where
-the check for the next one goes. `render_diff.py` is what an optimisation
+the check for the next one goes. `mutant.py` is how that check is seen to fail: it puts the
+bug back in a throwaway copy, by git ref or by one text replacement. `fuzz.py` plays badly
+with every key and looks for what nobody thought to stage. `render_diff.py` is what an optimisation
 meant to cost nothing visually is proved with. All of them exit non-zero on failure with
 the reason on stderr.
 
