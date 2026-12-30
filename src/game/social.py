@@ -41,6 +41,13 @@ class WorldSocial:
             return None, [npc]
         return village, [other for other in self.npcs if village.contains_point(other.x, other.y)]
 
+    def hold_tempers(self, seconds: float):
+        """Time spent behind a menu or in a conversation is not time spent cooling down, or
+        waiting on hush money: every villager's clock is pushed back by as much
+        (`Game.run`)."""
+        for npc in self.npcs:
+            npc.hold_clocks(seconds)
+
     def villagers_of(self, village: Village) -> list[NPC]:
         """Everyone who lives in this settlement, wherever they are standing right now.
 
@@ -609,7 +616,7 @@ class WorldSocial:
             "has_quest": True,
             "quest_type": "kill_mob",
             "quest_description": (
-                f"{monster.name}s have been coming out of the wilds near our homes. "
+                f"{monster.plural} have been coming out of the wilds near our homes. "
                 f"Put down {count} of them and there is coin in it for you."
             ),
             "item_name": "",
@@ -677,11 +684,11 @@ class WorldSocial:
             monster = pick_monster_kind(math.hypot(village.x - center, village.y - center))
             count = random.randint(*c.Board.KILL_COUNT_RANGE)
             return {
-                "title": f"Wanted: {count} {monster.name}",
+                "title": f"Wanted: {count} {monster.plural}",
                 "info": {
                     "has_quest": True,
                     "quest_type": "kill_mob",
-                    "quest_description": f"{monster.name}s have been seen too close to the houses. Thin them out.",
+                    "quest_description": f"{monster.plural} have been seen too close to the houses. Thin them out.",
                     "item_name": "",
                     "monster_hint": monster.name,
                     "kill_count": str(count),
@@ -708,11 +715,14 @@ class WorldSocial:
 
         A board quest is given by a person rather than by a plank, so handing it in is the
         conversation every other quest is handed in through and nothing about the tracker,
-        the arrow or the reward had to learn that boards exist."""
+        the arrow or the reward had to learn that boards exist. The caravan stopping in town
+        does not count: a quest on one of them leaves with them."""
+        caravan = self.events.caravan()
         candidates = [
             npc
             for npc in self.npcs
             if village.contains_point(npc.x, npc.y)
+            and not any(npc is member for member in caravan)
             and not npc.hostile
             and not npc.has_active_quest
             and not npc.is_merchant

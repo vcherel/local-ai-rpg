@@ -186,9 +186,10 @@ class Minimap:
         """Where the player died and what they left there. Drawn as a cross rather than a
         dot so it never reads as another rumour, clamped to the panel edge the same way, and
         rubbed out by World once they are standing over it again."""
-        if world.death_drop is None:
+        pin = world.death_pin()
+        if pin is None:
             return
-        x, y = to_map(world.death_drop["x"], world.death_drop["y"])
+        x, y = to_map(*pin)
         x = round(min(max(x, inner.left + 6), inner.right - 6))
         y = round(min(max(y, inner.top + 6), inner.bottom - 6))
         arm = 5

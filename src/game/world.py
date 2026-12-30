@@ -503,12 +503,7 @@ class World(
             guard.is_archer = archer
             guard.home = spot
             guard.color = c.Villages.GUARD_COLOR
-            guard.wander.radius = 0 if archer else c.Villages.GUARD_POST_RADIUS
-            if not archer:
-                # A watch is walked, not stood: a guard covers a wide patch and barely
-                # stops on it, and their head turns while they
-                # do stop (`NPC._keep_watch`). Posted still, since the anchor is the gate.
-                guard.wander.idle_min_ms, guard.wander.idle_max_ms = c.Villages.GUARD_IDLE_MS
+            guard.take_post()
             self._set_toughness(guard, village)
             self.npcs.append(guard)
 
@@ -1006,10 +1001,11 @@ class World(
 
     def npc_in_reach(self, player: Player) -> NPC | None:
         """The NPC the player is close enough to interact with, nearest first. Shared by the
-        on-screen prompt, the talk key and the trade key so they can't disagree."""
+        on-screen prompt, the talk key and the trade key so they can't disagree. Somebody
+        asleep is left to it, whatever the hour owes them."""
         pos = player.reach_point(c.Player.INTERACTION_DISTANCE)
         reach = c.Player.INTERACTION_DISTANCE + c.Entities.NPC_SIZE // 2
-        in_reach = [npc for npc in self.npcs if npc.distance_to_point(pos) < reach]
+        in_reach = [npc for npc in self.npcs if not npc.asleep and npc.distance_to_point(pos) < reach]
         return min(in_reach, key=lambda npc: npc.distance_to_point(pos), default=None)
 
     def village_at(self, x, y, margin: float = 0) -> Village | None:

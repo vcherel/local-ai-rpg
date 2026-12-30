@@ -552,7 +552,10 @@ class DialogueManager:
         # behind it for nothing.
         player_spoke = any(msg["role"] == "user" for msg in self.conversation.messages)
         npc = self.current_npc
-        if player_spoke and not greeter_intro and not self.parley and not npc.has_active_quest and not npc.is_merchant:
+        # Neither can one with the caravan: they walk off with the quest and are never saved.
+        world = self.quest_system.world
+        passing = npc.is_merchant or (world is not None and any(npc is member for member in world.events.caravan()))
+        if player_spoke and not greeter_intro and not self.parley and not npc.has_active_quest and not passing:
             self.pending_quest_analysis = True
 
         self._execute_pending_actions(log_path)

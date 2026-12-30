@@ -51,7 +51,7 @@ class StatsMenu(BaseMenu):
             (
                 "bartering",
                 f"buy {round((1 - stats.buy_multiplier()) * 100)}% cheaper, "
-                f"sell {round((stats.sell_multiplier() - 1) * 100)}% higher",
+                f"sell at {round(stats.sell_multiplier() * 100)}% of value",
             ),
             (
                 "persuasion",

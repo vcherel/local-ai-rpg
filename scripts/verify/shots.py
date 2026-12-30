@@ -7,11 +7,9 @@ function of its seed.
 
     uv run python scripts/verify/shots.py --out assets
 
-Three things the scenes have to work around, all of them consequences of the harness rather
-than of the game:
+Two things the scenes have to work around, both consequences of the harness rather than of
+the game:
 
-- `harness.boot` opens 1280x720 and the HUD is laid out against `Screen.WIDTH/HEIGHT`, so a
-  smaller surface crops the minimap and the equipped dock straight off the edge.
 - The stubbed model answers every prompt with the world context, so anything named while
   these frames run (a village, an NPC, a boss) is called that whole sentence.
 - The dummy video driver parks the cursor in the corner, and a swing goes towards it.
@@ -26,9 +24,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import harness
-
-# 1800x900 is what `core.constants.Screen` says the game is.
-GAME_SIZE = (1800, 900)
 
 VILLAGE = (14574, 13467)
 STARTING_TOWN = (2500, 2500)
@@ -300,9 +295,6 @@ def main():
     os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
     import pygame
-
-    opened = pygame.display.set_mode
-    pygame.display.set_mode = lambda _size, *a, **kw: opened(GAME_SIZE, *a, **kw)
 
     def cursor(x, y):
         pygame.mouse.get_pos = lambda: (x, y)

@@ -707,8 +707,26 @@ class WorldPlaces:
     def mark_death_drop(self, x: float, y: float):
         """Pin where the player died, so the coins and the gear on the ground there can be
         walked back to from world spawn. One pin at a time: dying on the way to your last
-        death's things moves it, since what was there is now here."""
+        death's things moves it, since what was there is now here. A death underground also
+        keeps the way down to it, which is all of that walk the surface can show."""
         self.death_drop = {"x": x, "y": y}
+        if self.underground is not None and self.surface_return is not None:
+            self.death_drop["mouth"] = list(self.surface_return)
+
+    def death_pin(self) -> tuple[float, float] | None:
+        """Where the pin of the last death stands from here, or None with nothing pinned."""
+        if self.death_drop is None:
+            return None
+        return self.way_to(self.death_drop["x"], self.death_drop["y"], self.death_drop.get("mouth"))
+
+    def way_to(self, x: float, y: float, mouth=None) -> tuple[float, float]:
+        """The next place to walk to on the way to (x, y). A tunnel is dug far off the map,
+        so nothing outside the one the player is in lies in any real direction from there:
+        everything else is up the shaft first. From the surface, somewhere underground is
+        reached through its `mouth`."""
+        if self.underground is not None:
+            return (x, y) if self.underground.contains_point(x, y) else self.underground.entrance
+        return tuple(mouth) if mouth is not None else (x, y)
 
     def _clear_reached_death_drop(self, player: Player):
         """Rub the pin out once the player is standing where they fell. Close enough to see

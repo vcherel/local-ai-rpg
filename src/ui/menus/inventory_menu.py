@@ -291,10 +291,7 @@ class InventoryMenu(BaseMenu):
         elif self.hovered_equip is not None:
             tooltip_item = player.equipped_item(self.hovered_equip)
 
-        self.draw_hint(
-            surface,
-            "Click to equip, unequip or drink. Right click a weapon to move it hand to hand. ESC or I to close",
-        )
+        self.draw_hint(surface, "I or ESC to close")
         self.blit_panel(surface)
 
         # Drawn on the screen after the panel, not onto it: a long tooltip near an edge

@@ -27,7 +27,8 @@ One line per file, saying what it owns. Update this when adding, removing or sub
 How a change here is checked, all headless and none of them loading the model. `scripts/verify/README.md` says what is reproducible and what is not.
 - `scripts/verify/harness.py`: `boot()`, a real `Game` on dummy SDL with the LLM stubbed and a virtual clock; `step()` is one frame
 - `scripts/verify/refs.py`: every module parses, every `self.x()` names something defined in `src`, no worker thread changes the world
-- `scripts/verify/smoke.py`: N frames with every quest type handed out, then a save and a reload, checking coordinates, hp, items, equipment and quests
+- `scripts/verify/smoke.py`: N frames with every quest type handed out, then a save and a reload, checking coordinates, hp, items, equipment, quests and guard posts
+- `scripts/verify/staged.py`: the situations `smoke.py` sets up by hand at the end, one per bug shipped once
 - `scripts/verify/render.py`: the fixed shots, drawn offscreen to PNG
 - `scripts/verify/render_diff.py`: those shots on this tree against a git ref, pixel by pixel
 - `scripts/verify/frame_profile.py`: update/draw split, frame percentiles, then a cProfile table

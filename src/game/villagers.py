@@ -112,7 +112,7 @@ class WorldVillagers:
             enemy = fight.get(id(npc))
             # The orders were worked out once for the whole street, so the neighbour who
             # went first may already have finished this one off.
-            if enemy is not None and enemy.hp <= 0:
+            if enemy is not None and (enemy.hp <= 0 or not self._in_world(enemy)):
                 enemy = None
             if enemy is not None:
                 self._npc_fights(npc, enemy, player, dt, quest_system, defenders)
@@ -151,6 +151,10 @@ class WorldVillagers:
         if npc.quest is not None:
             npc.is_greeter = False
             self.greeter = None
+            return False
+        # Turned on the player before they were heard out: the errand waits for them to
+        # calm down, and until then they fight like everybody else.
+        if npc.hostile or npc.surrendered:
             return False
         if self.greeter_timer > 0:
             return False
@@ -1019,6 +1023,10 @@ class WorldVillagers:
             # down far enough (`NPC.routed`), so a farmer swings, loses and runs for a door
             # rather than dying on the spot or never lifting a hand.
             threat = npc.threat
+            if threat is not None and not self._in_world(threat):
+                # Taken off the map alive (a respawn clearing the ground, a chunk unloading)
+                # rather than killed, so nothing on the body itself says it is gone.
+                npc.threatened_by = threat = None
             if threat is not None:
                 if not npc.routed:
                     fight[id(npc)] = threat
@@ -1040,6 +1048,10 @@ class WorldVillagers:
                 if refuge is not None:
                     flee[id(npc)] = refuge
         return fight, flee
+
+    def _in_world(self, body) -> bool:
+        """Whether a monster, a boss or an animal is still on the list it belongs to."""
+        return any(body is other for other in itertools.chain(self.monsters, self.bosses, self.critters))
 
     def _refuge_for(self, npc: NPC, threat=None) -> Building | Point | None:
         """Where this one breaks for: the nearest building they can get behind a door of, or

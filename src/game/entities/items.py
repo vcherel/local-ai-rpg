@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import random
+import re
 import uuid
 import zlib
 from typing import TYPE_CHECKING
@@ -32,6 +33,11 @@ WEAPON_KEYWORDS = {
     "pole",
     "boomerang",
     "chakram",
+    # Spelled out rather than left to COMPOUND_ENDINGS, which a rainbow would pass.
+    "longbow",
+    "shortbow",
+    "crossbow",
+    "warbow",
 }
 AMMO_KEYWORDS = {"arrow", "bolt"}
 # What the two throwables are called. "mine" and "charge" are laid on the ground and wait;
@@ -41,9 +47,14 @@ BOMB_KEYWORDS = {"bomb", "grenade", "mine", "charge", "firepot"}
 MINE_KEYWORDS = {"mine", "charge", "trap"}
 ARMOR_KEYWORDS = {
     "armor",
+    "armour",
     "vest",
     "helmet",
     "mail",
+    "chainmail",
+    "ringmail",
+    "scalemail",
+    "platemail",
     "plate",
     "cloak",
     "breastplate",
@@ -66,6 +77,7 @@ POTION_KEYWORDS = {
 }
 ACCESSORY_KEYWORDS = {
     "ring",
+    "earring",
     "amulet",
     "necklace",
     "charm",
@@ -75,6 +87,12 @@ ACCESSORY_KEYWORDS = {
     "bracelet",
     "brooch",
 }
+# Keywords that also count as the end of a longer word, so a longsword is a sword. Only the
+# ones no ordinary word ends in.
+COMPOUND_ENDINGS = ("sword", "axe", "blade", "spear", "knife", "staff", "hammer", "shield", "bomb")
+# The shortest thing in front of one of them that makes a compound: a "waraxe", not "taxes".
+COMPOUND_MIN_PREFIX = 3
+IRREGULAR_PLURALS = {"knives": "knife", "staves": "staff"}
 
 WEAPON_COLOR = (220, 140, 40)
 ARMOR_COLOR = (100, 180, 220)
@@ -249,41 +267,60 @@ def valuable_shape(name: str) -> str:
     instead of the coin: the model invents loot faster than the keywords cover it, and a
     coin is what money looks like, so anything that is not money must not look like it. The
     deal is a hash of the name, so the same salvage draws the same way every time."""
-    lower = name.lower()
+    words = name_words(name)
     for keyword, shape in VALUABLE_KEYWORDS:
-        if keyword in lower:
+        if keyword in words:
             return shape
-    return VALUABLE_SHAPES[zlib.crc32(lower.encode()) % len(VALUABLE_SHAPES)]
+    return VALUABLE_SHAPES[zlib.crc32(name.lower().encode()) % len(VALUABLE_SHAPES)]
 
 
 def bomb_kind(name: str) -> str:
     """Which of the two throwables an item is: a "mine" laid on the ground and waited on,
     or a "grenade" lit and thrown. Read off the name, so adding one is a keyword rather
     than a branch."""
-    lower = name.lower()
-    return "mine" if any(kw in lower for kw in MINE_KEYWORDS) else "grenade"
+    return "mine" if name_words(name) & MINE_KEYWORDS else "grenade"
+
+
+def name_words(name: str) -> set[str]:
+    """The words of an item's name a keyword can be looked for in: whole ones, in the
+    singular, plus the weapon a compound ends in.
+
+    Never a stretch of letters inside a word. The model names what it likes, and read that
+    way a wooden bowl was a bow, mineral water a mine and spring water a ring."""
+    # A bolt of cloth is measured, not shot, and the mines are somewhere to go.
+    text = re.sub(r"\bbolts? of\b|\bmines\b", " ", name.lower())
+    words = set()
+    for word in re.findall(r"[a-z]+", text):
+        singular = IRREGULAR_PLURALS.get(word, word.removesuffix("s"))
+        words |= {word, singular}
+        words.update(
+            ending
+            for ending in COMPOUND_ENDINGS
+            if singular.endswith(ending) and len(singular) - len(ending) >= COMPOUND_MIN_PREFIX
+        )
+    return words
 
 
 def item_type_from_name(name: str) -> str:
-    lower = name.lower()
-    if any(kw in lower for kw in AMMO_KEYWORDS):
+    words = name_words(name)
+    if words & AMMO_KEYWORDS:
         return "ammo"
     # Before weapons, so a "Powder Charge" is something to throw rather than something to
     # swing, and before potions, so a "Fire Pot" is not a drink.
-    if any(kw in lower for kw in BOMB_KEYWORDS):
+    if words & BOMB_KEYWORDS:
         return "bomb"
     # Potions come before weapons/armour so an "Elixir of the Blade" stays a drink.
-    if any(kw in lower for kw in POTION_KEYWORDS):
+    if words & POTION_KEYWORDS:
         return "potion"
-    if any(kw in lower for kw in WEAPON_KEYWORDS):
+    if words & WEAPON_KEYWORDS:
         return "weapon"
     # Shields before armour: a "Shield of the Bear" is something you hold, not something
     # you wear, and it goes in the offhand slot rather than the armour one.
-    if any(kw in lower for kw in SHIELD_KEYWORDS):
+    if words & SHIELD_KEYWORDS:
         return "shield"
-    if any(kw in lower for kw in ARMOR_KEYWORDS):
+    if words & ARMOR_KEYWORDS:
         return "armor"
-    if any(kw in lower for kw in ACCESSORY_KEYWORDS):
+    if words & ACCESSORY_KEYWORDS:
         return "accessory"
     return "misc"
 

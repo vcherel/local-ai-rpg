@@ -803,6 +803,8 @@ class Game(GameInteractions, GamePickups, GameSleep):
                     granted_grace = True
                     self.player.grant_spawn_grace()
                 self._update_frame()
+            else:
+                self.world.hold_tempers(self.clock.get_time() / 1000.0)
 
             self._draw_frame()
 
@@ -902,17 +904,16 @@ class Game(GameInteractions, GamePickups, GameSleep):
         # while the pin is still up: their coins and their gear are lying there and that walk
         # is what the death actually cost. Once they have been back for it, the tracked quest
         # has the arrow again.
-        if self.world.death_drop is not None:
-            quest_target = (self.world.death_drop["x"], self.world.death_drop["y"])
-        else:
+        quest_target = self.world.death_pin()
+        if quest_target is None:
             quest_target = self.world.quest_target(self.dialogue_manager.quest_tracker.tracked, self.player)
             # Nothing else claims the arrow: point it at the nearest notice board, the one
             # place the player with no task can pick one up.
             if quest_target is None and not self.dialogue_manager.quest_system.active_quests:
                 quest_target = self.world.nearest_board_pos(self.player.x, self.player.y)
-        self.game_renderer.draw_world(
-            self.camera, self.world, self.player, self.interior, None if self.active_menu else self.interaction
-        )
+            if quest_target is not None:
+                quest_target = self.world.way_to(*quest_target)
+        self.game_renderer.draw_world(self.camera, self.world, self.player, self.interior)
         # No sky underground: the tunnel draws its own darkness around the player instead.
         if self.world.underground is None:
             self.world.daynight.draw(self.screen, self.world.events.blood_intensity)
@@ -938,6 +939,9 @@ class Game(GameInteractions, GamePickups, GameSleep):
         get_trap_fx().draw(self.screen)
         get_banner().draw(self.screen)
 
+        self.game_renderer.draw_readouts(
+            self.camera, self.world, self.player, None if self.active_menu else self.interaction
+        )
         if not self.active_menu:
             self.game_renderer.draw_ui(
                 len(self.player.inventory),
@@ -979,6 +983,3 @@ class Game(GameInteractions, GamePickups, GameSleep):
         # The world coming up out of the black the opening lore was written on. Last of all,
         # so it covers the HUD as well: nothing should be readable before the world.
         self.context_window.draw_fade()
-
-        if not self.active_menu:
-            self.game_renderer.draw_fps(self.clock.get_fps())

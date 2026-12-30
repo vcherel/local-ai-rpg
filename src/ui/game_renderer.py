@@ -238,13 +238,12 @@ class GameRenderer:
             GameRenderer._glow = (step, art.convert_alpha())
         return GameRenderer._glow[1]
 
-    def draw_world(self, camera: Camera, world: World, player: Player, interior=None, interaction=None):
+    def draw_world(self, camera: Camera, world: World, player: Player, interior=None):
         """`interior` is the building (if any) the player is currently standing inside; that
         one building draws as a roofless cutaway instead of its normal solid block, while
         everything else, indoors or out, keeps drawing in this same pass around it.
-        `interaction` is what the interact key would act on right now (Game.current_interaction),
-        drawn as the one prompt on screen. The quest arrow is not drawn here: it goes over the
-        HUD, so `draw_ui` puts it up last of everything."""
+        Nothing that is read is drawn here, since the night goes over all of it: that is
+        `draw_readouts`, once the sky is on."""
         # Underground the ground is the tunnel and there is nothing else: no sky, no
         # wilderness, no buildings, because none of it is generated where a tunnel is dug.
         # Everything that walks, flies or lies on the floor keeps drawing below exactly as
@@ -252,7 +251,7 @@ class GameRenderer:
         if world.underground is not None:
             world.underground.draw(self.screen, camera)
             get_decals().draw(self.screen, camera)
-            self._draw_entities(camera, world, player, interior, interaction, underground=True)
+            self._draw_entities(camera, world, player, interior, underground=True)
             return
 
         # How dark the sky is, asked once for the frame: the wall braziers and the lit
@@ -305,14 +304,8 @@ class GameRenderer:
             if self._on_screen(camera, poi.x, poi.y):
                 poi.draw(self.screen, camera)
 
-        self._draw_entities(
-            camera,
-            world,
-            player,
-            interior,
-            interaction,
-            overlay=lambda: self._draw_canopies(camera, world, player, canopies),
-        )
+        self._draw_entities(camera, world, player, interior)
+        self._draw_canopies(camera, world, player, canopies)
 
     def _draw_ground(self, camera: Camera, world: World, darkness: float):
         """Everything under everything: the grass, the pebbles and flowers scattered over it,
@@ -373,21 +366,9 @@ class GameRenderer:
             shaded = any(canopy.shades(x, y) for x, y in bodies)
             canopy.draw(self.screen, camera, alpha=c.Scenery.CANOPY_FADE_ALPHA if shaded else 255)
 
-    def _draw_entities(
-        self,
-        camera: Camera,
-        world: World,
-        player: Player,
-        interior,
-        interaction,
-        underground=False,
-        overlay=None,
-    ):
+    def _draw_entities(self, camera: Camera, world: World, player: Player, interior, underground=False):
         """Everything standing on whatever was drawn under it: the same pass indoors, outdoors
-        and underground, since all three are the one world and the one set of entity lists.
-
-        `overlay` is whatever belongs over the bodies but under the HUD (the canopies), drawn
-        here rather than after the call so a prompt or an arrow is never buried by leaves."""
+        and underground, since all three are the one world and the one set of entity lists."""
 
         def visible(x, y, margin=60) -> bool:
             return self._on_screen(camera, x, y, margin) and not self._hidden_indoors(world, x, y, interior)
@@ -436,19 +417,20 @@ class GameRenderer:
 
         # Over everything alive and under the player: what is out past the lantern is not
         # seen at all, which is the tunnel's real difficulty and the reason to go back up.
-        # The player themselves is drawn on top of it, and their bar later still, because
-        # the HUD is not something the dark or the leaves may swallow.
+        # The player themselves is drawn on top of it.
         if underground:
             world.underground.draw_dark(self.screen, camera, player)
 
         player.draw(self.screen)
 
-        if overlay is not None:
-            overlay()
+    def draw_readouts(self, camera: Camera, world: World, player: Player, interaction=None):
+        """The HUD that happens to sit in the world: the player's health bar, the struggle
+        bar, the one prompt and the boss's bar. Drawn once the canopies, the night, the
+        weather and the flashes are all on, since none of those may dim or bury something
+        that is there to be read.
 
-        # Over the canopies: the player's health bar, the points on it and the struggle bar
-        # are HUD that happens to be drawn in the world, and leaves may not sit on top of
-        # them. Everything else about the player is a body and stays under the branches.
+        `interaction` is what the interact key would act on right now
+        (`Game.current_interaction`), None while a menu is open."""
         player.draw_health_bar_overlay(self.screen)
         self._draw_struggle_bar(player)
 
@@ -967,7 +949,3 @@ class GameRenderer:
         pygame.draw.polygon(arrow_surface, (*c.Colors.YELLOW, 120), local_points)
         pygame.draw.polygon(arrow_surface, (*c.Colors.BLACK, 150), local_points, 1)
         self.screen.blit(arrow_surface, (arrow_x - arrow_size * 1.5, arrow_y - arrow_size * 1.5))
-
-    def draw_fps(self, fps):
-        fps_text = c.Fonts.small.render(f"FPS: {int(fps)}", True, c.Colors.MENU_BACKGROUND)
-        self.screen.blit(fps_text, (self.screen.get_width() - 60, self.screen.get_height() - 20))

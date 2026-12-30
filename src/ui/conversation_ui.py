@@ -14,8 +14,9 @@ if TYPE_CHECKING:
 
 class ConversationUI:
     # Box layout: the name header takes the top 55px, the bottom 92px hold the input box
-    # and the strip the "more below" hint sits in, and the rest is the message area.
-    BOX_HEIGHT = 420
+    # and the strip the "more below" hint sits in, and the rest is the message area: five
+    # lines, so the player and whoever they are talking to stay in sight above it.
+    BOX_HEIGHT = 277
     HEADER_HEIGHT = 55
     FOOTER_HEIGHT = 92
     CLOSE_SIZE = 30

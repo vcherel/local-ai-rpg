@@ -260,6 +260,10 @@ class MonsterKind:
     # after dark it is the brightest thing on the sprite.
     eye_color: tuple = (255, 120, 60)
 
+    @property
+    def plural(self) -> str:
+        return "Wolves" if self.name == "Wolf" else f"{self.name}s"
+
 
 @dataclass(frozen=True)
 class Husk:

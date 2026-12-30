@@ -388,6 +388,26 @@ class NPC(Entity):
     def affinity_tier_color(self) -> tuple:
         return self._affinity_tier()[2]
 
+    def take_post(self):
+        """Hold the post at `home` instead of strolling the street, the frame a guard is
+        first stood there and on every reload after it.
+
+        A watch is walked, not stood: a guard covers a wide patch and barely stops on it,
+        and their head turns while they do stop (`_keep_watch`). An archer is on a roof and
+        does not move at all."""
+        self.wander.radius = 0 if self.is_archer else c.Villages.GUARD_POST_RADIUS
+        if not self.is_archer:
+            self.wander.idle_min_ms, self.wander.idle_max_ms = c.Villages.GUARD_IDLE_MS
+
+    def hold_clocks(self, seconds: float):
+        """Push back every wall clock deadline still running, by time the world spent stopped
+        behind a menu. One that has already run out stays run out."""
+        now = time.time()
+        for name in ("hostile_until", "surrender_until", "threat_until", "hush_until"):
+            until = getattr(self, name)
+            if until > now - seconds:
+                setattr(self, name, until + seconds)
+
     def to_dict(self) -> dict:
         return {
             "x": self.x,
@@ -412,7 +432,9 @@ class NPC(Entity):
             "temperament": self.temperament,
             "shop_ready": self.shop_ready,
             "restock_at": self.restock_at,
-            "home": list(self.home),
+            # A doorman's own gate rather than the tavern door they are standing on tonight:
+            # the loan is session-only, and saved as home it was never paid back.
+            "home": list(self.home if self.post_home is None else self.post_home),
             "shop_items": [{**item.to_dict(), "shop_price": self.shop_prices[item.id]} for item in self.shop_items],
         }
 
@@ -431,10 +453,6 @@ class NPC(Entity):
         npc.is_archer = data.get("is_archer", False)
         npc.is_greeter = data.get("is_greeter", False)
         npc.defence_tier = data.get("defence_tier", 0)
-        if npc.is_guard:
-            # A guard holds their post rather than strolling the street, on a reload as
-            # much as on the frame they were first stood there.
-            npc.wander.radius = c.Villages.GUARD_POST_RADIUS
         npc.is_thief = data.get("is_thief", False)
         # A save from before anger had a clock recorded it as a plain flag; those villagers
         # were angry for good, so they load as a grudge rather than silently forgiving.
@@ -445,6 +463,12 @@ class NPC(Entity):
         npc.shop_ready = data["shop_ready"]
         npc.restock_at = data.get("restock_at", 0.0)
         npc.home = tuple(data["home"])
+        if npc.is_guard:
+            npc.take_post()
+        if npc.is_archer:
+            # Archers never leave their roof, so one saved anywhere else was walked off it
+            # by an older build and goes back up.
+            npc.x, npc.y = npc.home
         for entry in data["shop_items"]:
             price = entry["shop_price"]
             item_data = {k: v for k, v in entry.items() if k != "shop_price"}
@@ -730,8 +754,9 @@ class NPC(Entity):
 
     @property
     def hushing(self) -> bool:
-        """Waiting to be paid to forget what they saw."""
-        return self.hush_price > 0 and time.time() < self.hush_until
+        """Waiting to be paid to forget what they saw. Nobody already fighting the player is:
+        the coins would buy nothing, since silence is not what they are after any more."""
+        return self.hush_price > 0 and time.time() < self.hush_until and not self.hostile
 
     def _badge(self) -> tuple | None:
         """(font, symbol, color) for the marker floating over this NPC's head, or None."""

@@ -66,6 +66,14 @@ _BLAST_STYLES = {
     },
 }
 
+# What the death screen says killed the player, per kind of blast.
+_BLAST_KILLERS = {
+    "keg": "a powder keg",
+    GRENADE: "your own grenade",
+    MINE: "your own mine",
+    "creeper": "a creeper",
+}
+
 
 class WorldExplosives:
     """What a blast catches and what it does to each thing it caught."""
@@ -186,7 +194,7 @@ class WorldExplosives:
         self._blast_monsters(x, y, radius, blast_damage, blow_at, player, quest_system)
         self._blast_critters(x, y, radius, blast_damage, knockback, by_player, player)
         self._blast_npcs(x, y, radius, blast_damage, blow_at, player, quest_system)
-        self._blast_player(x, y, radius, blast_damage, knockback, player_mult, by_player, player)
+        self._blast_player(x, y, radius, blast_damage, knockback, player_mult, _BLAST_KILLERS[blast_kind], player)
         self._chain_kegs(x, y, depth, player, quest_system, by_player)
 
     @staticmethod
@@ -228,15 +236,12 @@ class WorldExplosives:
         for npc, distance in self._caught_in(x, y, radius, self.npcs, lambda _n: c.Entities.NPC_SIZE / 2):
             self._resolve_npc_hit(npc, blast_damage(distance), player, quest_system, blow_at(npc.x, npc.y))
 
-    def _blast_player(self, x, y, radius, blast_damage, knockback, player_mult, by_player: bool, player: Player):
+    def _blast_player(self, x, y, radius, blast_damage, knockback, player_mult, killer: str, player: Player):
         """The blast is not choosy about who it throws: standing next to a keg costs the
         player health and the ground it puts between them and wherever they meant to be."""
         distance = math.hypot(player.x - x, player.y - y)
         if distance >= radius:
             return
-        # What the death screen names: the keg is the player's own doing, the creeper
-        # somebody else's.
-        killer = "a powder keg" if by_player else "a creeper"
         player.receive_damage(round(blast_damage(distance) * player_mult), source=killer)
         self._knockback(player, c.Player.SIZE / 2, self._dir_from(x, y, player.x, player.y), knockback, self.blocked)
 

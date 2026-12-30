@@ -13,7 +13,9 @@ Any blow landing on an NPC goes through `WorldCombat._resolve_npc_hit`, which ca
 their affinity floors and their quests are dropped. That anger runs on a clock
 (`Villages.ANGER_S`, extended by each new offence up to `ANGER_CAP_S`, counted down on the
 minimap's village strip) and expires back to `Affinity.FORGIVEN`, so a brawl is something a
-village lives down. A death is not: killing a villager calls `World.hold_grudge` instead,
+village lives down. The clock is the wall's, so quitting does not stop it, but a menu or a
+conversation does (`WorldSocial.hold_tempers`, which holds a witness's wait for hush money
+too): nobody is waited out on the pause screen. A death is not: killing a villager calls `World.hold_grudge` instead,
 which sets `NPC.grudge` on the whole settlement and no clock ever clears it. Quests dropped
 by a provocation stay dropped, and `EventSystem._generate_crisis` refuses to hand a new one
 out in an angry village, which was the last path that still did.

@@ -15,7 +15,9 @@ steps that.
 
 `refs.py` and `smoke.py` are the two to run after any multi-file change: between them they
 catch a file truncated by a bad write, a call left behind by a deleted method, and a world
-that stops making sense a few hundred frames in. `render_diff.py` is what an optimisation
+that stops making sense a few hundred frames in. `smoke.py` ends on the situations in
+`staged.py`: one per bug shipped once that a plain run would never walk into, which is where
+the check for the next one goes. `render_diff.py` is what an optimisation
 meant to cost nothing visually is proved with. All of them exit non-zero on failure with
 the reason on stderr.
 

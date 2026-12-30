@@ -98,7 +98,7 @@ class BoardMenu(BaseMenu):
             for index, offer in enumerate(self.offers):
                 self._draw_card(surface, index, offer)
 
-        self.draw_hint(surface, "Take a notice and whoever posted it will be waiting for you. E or Esc to walk away.")
+        self.draw_hint(surface, "E or ESC to close")
         self.screen.blit(surface, (menu_x, menu_y))
 
     def _draw_card(self, surface: pygame.Surface, index: int, offer: dict):

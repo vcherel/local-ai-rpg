@@ -81,6 +81,8 @@ class Quests:
     # Types that always hand over a piece of gear, even when the NPC promised only coins:
     # emptying a camp or killing a boss is the run's work, not an errand.
     ALWAYS_ITEM_TYPES: tuple = ("clear_camp", "slay_boss", "steal")
+    # The most kills one quest can ask for, whatever number the model wrote.
+    MAX_KILL_COUNT: int = 10
 
     # How far out of town a quest puts whatever it sends the player after. An errand given
     # in the square and finishable without leaving it is a line of dialogue rather than a

@@ -138,7 +138,8 @@ class QuestSystem:
     def _resolve_monster_kind(hint: str) -> c.MonsterKind:
         hint_lower = hint.lower()
         for kind in c.MONSTER_KINDS:
-            if kind.name.lower() in hint_lower or hint_lower in kind.name.lower():
+            name, plural = kind.name.lower(), kind.plural.lower()
+            if name in hint_lower or plural in hint_lower or hint_lower in name:
                 return kind
         return random.choices(c.MONSTER_KINDS, weights=[kind.weight for kind in c.MONSTER_KINDS])[0]
 
@@ -264,7 +265,7 @@ class QuestSystem:
             item_name="",
             quest_type="kill_mob",
             target_monster_kind=kind.name,
-            kill_count=kill_count,
+            kill_count=min(kill_count, c.Quests.MAX_KILL_COUNT),
             **common,
         )
 
@@ -519,16 +520,21 @@ class QuestSystem:
         reward_str = re.sub(r"[^\d]", "", generate_response_queued(prompt, system_prompt, "Extract reward"))
         return int(reward_str) if reward_str else 0
 
+    def _clear_thief(self, quest: Quest):
+        """Nobody is looking for this quest's thief any more, however it ended."""
+        if quest.quest_type != "recover_stolen" or quest.item is not None:
+            return
+        thief = next((n for n in self.npcs if n.name == quest.thief_npc_name), None)
+        if thief is not None:
+            thief.is_thief = False
+
     def remove_quest(self, npc: NPC):
         """Drop an NPC's quest entirely (e.g. when the quest giver dies)."""
         quest = npc.quest
         if not quest:
             return
 
-        if quest.quest_type == "recover_stolen" and quest.item is None:
-            thief = next((n for n in self.npcs if n.name == quest.thief_npc_name), None)
-            if thief is not None:
-                thief.is_thief = False
+        self._clear_thief(quest)
 
         if quest.item in self.player.inventory:
             self.player.inventory.remove(quest.item)
@@ -607,6 +613,8 @@ class QuestSystem:
                 self.items.append(reward_item)
 
         quest.is_completed = True
+        # Handed in with another copy of what was stolen, so the one who took it goes free.
+        self._clear_thief(quest)
         npc.affinity = min(c.Affinity.MAX, npc.affinity + c.Affinity.QUEST_COMPLETE_BONUS)
 
         if quest in self.active_quests:

@@ -775,7 +775,9 @@ class WorldCombat:
             self.npcs.remove(npc)
             return True
         self._hit_feedback(npc.x, npc.y, blow.crit, blow.kb_dir)
-        self._knockback(npc, c.Entities.NPC_SIZE / 2, blow.kb_dir, blow.knockback, blow.blocked)
+        # Never an archer: nothing walks one back onto a roof they were knocked off.
+        if not npc.is_archer:
+            self._knockback(npc, c.Entities.NPC_SIZE / 2, blow.kb_dir, blow.knockback, blow.blocked)
         return False
 
     def _drop_villager_loot(self, npc: NPC, player: Player, by_player: bool):

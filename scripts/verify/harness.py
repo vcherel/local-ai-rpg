@@ -141,10 +141,11 @@ def boot(seed=SEED, frame_ms=FRAME_MS, new_game=True, deterministic=True):
 
     pygame.mixer.pre_init(44100, -16, 1, 512)
     pygame.init()
-    screen = pygame.display.set_mode((1280, 720))
 
     import core.constants as c
 
+    # The game's own size: everything on the right and along the bottom is placed off it.
+    screen = pygame.display.set_mode((c.Screen.WIDTH, c.Screen.HEIGHT))
     c.Fonts = c.Fonts.load()
 
     _stub_llm(CONTEXT)
@@ -162,9 +163,13 @@ def boot(seed=SEED, frame_ms=FRAME_MS, new_game=True, deterministic=True):
     clock = FixedClock(frame_ms)
     pygame.time.get_ticks = lambda: clock.ticks
 
-    # Written into the live preferences object rather than through `set`, which would put
-    # a silent install on disk for whoever runs this next.
-    settings_module.get_settings().data.update({"music": False, "sound": False})
+    # A silent install that never reaches the disk. The game saves its preferences on its own
+    # (the first time the player stands in somebody's room), so not calling `set` here is not
+    # enough: that save once turned the real install's sound off. The defaults rather than
+    # what is on disk, so a run does not depend on whose machine it is.
+    settings = settings_module.get_settings()
+    settings.data = {**settings_module.DEFAULTS, "music": False, "sound": False}
+    settings.save = lambda: None
 
     random.seed(seed)
 

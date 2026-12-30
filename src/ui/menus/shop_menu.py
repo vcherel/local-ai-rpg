@@ -387,7 +387,7 @@ class ShopMenu(BaseMenu):
         self._draw_bulk_buttons(surface)
         self._draw_auto_equip_button(surface)
 
-        self.draw_hint(surface, "Click an item to buy or sell. Scroll for more. ESC or B to close")
+        self.draw_hint(surface, "B or ESC to close")
         self.blit_panel(surface)
 
     def _draw_auto_equip_button(self, surface: pygame.Surface):

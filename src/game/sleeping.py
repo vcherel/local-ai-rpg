@@ -130,7 +130,7 @@ class GameSleep:
             self.world.pass_time(skip_ms * (step / duration) / 1000)
             self.world.drift_to_morning(elapsed / duration)
 
-            self.game_renderer.draw_world(self.camera, self.world, self.player, self.interior, None)
+            self.game_renderer.draw_world(self.camera, self.world, self.player, self.interior)
             self.world.daynight.draw(self.screen, self.world.events.blood_intensity)
             # Full black at the halfway mark, clear at both ends.
             overlay.set_alpha(int(255 * math.sin(math.pi * elapsed / duration)))

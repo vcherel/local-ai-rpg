@@ -5,8 +5,8 @@ whose hp left its own range, an item id nothing resolves, a quest pointing at so
 is not there. Halfway through, villagers are handed one quest of every type and a caravan
 comes down the road, since an idle world holds no quests to check; at the end the world is
 saved, loaded into a fresh `Game`, and checked again, because half of what a change breaks
-it breaks on disk. Exits non-zero with the reasons on stderr, so a runner never reads a
-silent 1.
+it breaks on disk. Then the situations in `staged.py`, one per bug shipped once. Exits
+non-zero with the reasons on stderr, so a runner never reads a silent 1.
 
     uv run python scripts/verify/smoke.py [--frames 900] [--seed N]
 """
@@ -19,6 +19,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import harness
+import staged
+
+SETTINGS = harness.REPO / "saves" / "settings.json"
 
 
 def _finite(*values):
@@ -44,6 +47,10 @@ def check(game):
             hp = getattr(entity, "hp", None)
             if hp is not None and not _finite(hp):
                 problems.append(f"{name} {getattr(entity, 'name', '?')} hp not finite: {hp}")
+
+    strayed = [npc for npc in world.npcs if npc.is_archer and math.dist((npc.x, npc.y), npc.home) > 1]
+    if strayed:
+        problems.append(f"{len(strayed)} archers are off their roof")
 
     # Anything handed to the player has to resolve on reload, which means being in the one
     # master list. A quest pointing at an id that is not there is a save that loads wrong.
@@ -122,12 +129,16 @@ def hand_out_quests(game):
     everybody named so a delivery can be addressed to anyone, the caravan included."""
     game.world.events._spawn_wandering_merchant(game.player)
     quest_system = game.dialogue_manager.quest_system
-    givers = [npc for npc in game.world.npcs if not npc.hostile and not npc.is_thief and npc.quest is None]
+    caravan = game.world.events.caravan()
+    givers = [
+        npc
+        for npc in game.world.npcs
+        if not (npc.hostile or npc.is_thief or any(npc is member for member in caravan)) and npc.quest is None
+    ]
     for npc in givers:
         npc.assign_name(game.npc_name_generator)
     for npc, offer in zip(givers, OFFERS, strict=False):
-        info = {"has_quest": True, "quest_description": f"test {offer['quest_type']}", "reward_item": "", **offer}
-        quest_system.create_quest_from_analysis(npc, info, game.npc_name_generator)
+        quest_system.create_quest_from_analysis(npc, staged.offer(offer), game.npc_name_generator)
     for npc in game.world.events.caravan():
         npc.assign_name(game.npc_name_generator)
     return len(quest_system.active_quests)
@@ -145,6 +156,7 @@ def main():
     parser.add_argument("--check-every", type=int, default=60)
     args = parser.parse_args()
 
+    preferences = SETTINGS.read_bytes() if SETTINGS.exists() else None
     game, clock = harness.boot(seed=args.seed)
     problems = []
     given = 0
@@ -155,6 +167,8 @@ def main():
         for problem in check(game):
             problems.append(f"frame {frame + args.check_every}: {problem}")
 
+    staged.stand_up_town(game)
+    posts = staged.posts(game.world)
     before = len(game.dialogue_manager.quest_system.active_quests)
     # The caravan is passing through and is never saved; everybody else named comes back.
     expected = named(game.world, leave_out=game.world.events.caravan())
@@ -167,12 +181,26 @@ def main():
         extra = sorted(set(returned) - set(expected))
         missing = sorted(set(expected) - set(returned))
         problems.append(f"after reload: the named npcs differ, back from nowhere {extra}, lost {missing}")
+    lost = set(posts) - set(staged.posts(game.world))
+    if lost:
+        problems.append(f"after reload: {len(lost)} of {len(posts)} guards hold a different post, such as {min(lost)}")
     harness.step(game, clock, args.check_every)
     problems += [f"after reload: {problem}" for problem in check(game)]
     after = len(game.dialogue_manager.quest_system.active_quests)
     if after != before:
         problems.append(f"after reload: {after} active quests, {before} before the save")
-    game.world.close()
+
+    world = game.world
+    summary = (
+        f"OK: {args.frames} frames, {len(world.npcs)} npcs, {len(world.monsters)} monsters, "
+        f"{len(world.buildings)} buildings, {len(world.items)} items, "
+        f"{given} quests handed out and {after} still held after a reload, "
+        f"{len(posts)} guards back on their posts, {len(staged.SITUATIONS)} staged situations"
+    )
+    # Last, since they move the player about and end by closing the world.
+    problems += staged.run(game)
+    if (SETTINGS.read_bytes() if SETTINGS.exists() else None) != preferences:
+        problems.append("the run wrote over the player's own saves/settings.json")
 
     if problems:
         print(f"FAIL: {len(problems)} problem(s) over {args.frames} frames", file=sys.stderr)
@@ -180,12 +208,7 @@ def main():
             print(f"  {problem}", file=sys.stderr)
         return 1
 
-    world = game.world
-    print(
-        f"OK: {args.frames} frames, {len(world.npcs)} npcs, {len(world.monsters)} monsters, "
-        f"{len(world.buildings)} buildings, {len(world.items)} items, "
-        f"{given} quests handed out and {after} still held after a reload"
-    )
+    print(summary)
     return 0
 
 
