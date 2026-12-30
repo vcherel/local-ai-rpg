@@ -6,16 +6,19 @@ does the rest:
 
 - The card is claimed first (`llm.gpu.claimed`), so two sessions measuring at once take
   turns instead of failing the second load.
-- With `--ref`, the ref is checked out into a throwaway worktree and measured first, then
+- With `--ref`, the ref is checked out into a throwaway worktree and measured after
   this tree, each in its own process under the one claim, and the two land side by side.
   The eval's cases are always this tree's, so what differs is the game code alone.
 - A commit's numbers are kept in `logs/eval/<name>.cache.json`, under the commit, the eval
   file's own hash and the run count. Measuring against a ref already measured with the
   same cases reuses them, so a before and after costs one measurement, not two.
+- With `--model`, this tree is asked through another GGUF file and set against the ref
+  (HEAD unless told otherwise) on the game's own model. This tree goes first, so a file the
+  installed llama.cpp cannot load is known in seconds.
 - Every case is appended to `logs/eval/<name>.jsonl` with what was asked and what came
   back, so a surprising number can be read case by case after the run.
 
-    uv run python scripts/eval/<name>.py [--runs 3] [--ref HEAD]
+    uv run python scripts/eval/<name>.py [--runs 3] [--ref HEAD] [--model models/other.gguf]
 """
 
 import argparse
@@ -40,17 +43,32 @@ def record(row: dict):
     _rows.flush()
 
 
-def _measure_here(name: str, measure, src: Path, runs: int, label: str):
+def _skip_thinking(queue_module):
+    """Have a model that can think answer straight away, as its own template spells it: the
+    game has no use for a hidden page before one short line, and reads decisions off the
+    first token."""
+    if "enable_thinking" not in queue_module.llm.metadata.get("tokenizer.chat_template", ""):
+        return
+    plain = queue_module._format_prompt
+    queue_module._format_prompt = lambda prompt, system: plain(prompt, system) + "<think>\n\n</think>\n\n"
+
+
+def _measure_here(name: str, measure, src: Path, runs: int, label: str, model: Path | None):
     global _rows
     sys.path.insert(0, str(src))
     from core import llm_log
 
     # The eval keeps its own log; the game's call log is for play sessions.
     llm_log._append = lambda _entry: None
-    from llm.llm_request_queue import get_llm_queue
+    import core.constants as c
+    from llm import llm_request_queue
 
-    if get_llm_queue() is None:
+    if model:
+        c.Hyperparameters.MODEL_PATH = str(model)
+    if llm_request_queue.get_llm_queue() is None:
         sys.exit("The model did not load: `uv run doctor` says why.")
+    if model:
+        _skip_thinking(llm_request_queue)
     os.makedirs(REPO / "logs" / "eval", exist_ok=True)
     with open(REPO / "logs" / "eval" / f"{name}.jsonl", "a") as _rows:
         record({"run": label, "at": time.strftime("%Y-%m-%d %H:%M:%S"), "runs": runs})
@@ -58,9 +76,12 @@ def _measure_here(name: str, measure, src: Path, runs: int, label: str):
     print(RESULT + json.dumps(numbers), flush=True)
 
 
-def _measure_in_child(script: Path, src: Path, runs: int, label: str) -> dict:
+def _measure_in_child(script: Path, src: Path, runs: int, label: str, model: Path | None = None) -> dict:
+    command = [sys.executable, "-u", str(script), "--runs", str(runs), "--src", str(src), "--label", label]
+    if model:
+        command += ["--model", str(model)]
     process = subprocess.Popen(
-        [sys.executable, "-u", str(script), "--runs", str(runs), "--src", str(src), "--label", label],
+        command,
         cwd=REPO,
         stdout=subprocess.PIPE,
         text=True,
@@ -107,14 +128,23 @@ def _table(columns: dict[str, dict]):
 def main(name: str, measure):
     parser = argparse.ArgumentParser()
     parser.add_argument("--runs", type=int, default=3, help="how many times every case is asked")
-    parser.add_argument("--ref", help="a git ref to measure first and compare against")
+    parser.add_argument("--ref", help="a git ref to measure and compare against")
+    parser.add_argument("--model", type=Path, help="another GGUF file to compare with the game's own")
     parser.add_argument("--src", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--label", default="this tree", help=argparse.SUPPRESS)
     args = parser.parse_args()
 
     if args.src is not None:
-        _measure_here(name, measure, args.src, args.runs, args.label)
+        _measure_here(name, measure, args.src, args.runs, args.label, args.model)
         return 0
+
+    label = "this tree"
+    if args.model:
+        args.model = args.model.resolve()
+        if not args.model.is_file():
+            parser.error(f"no such file: {args.model}")
+        args.ref = args.ref or "HEAD"
+        label = args.model.stem
 
     sys.path.insert(0, str(REPO / "src"))
     from llm import gpu
@@ -129,6 +159,7 @@ def main(name: str, measure):
         columns[args.ref] = cache[key]
     with gpu.claimed(f"scripts/eval/{name}.py"):
         try:
+            measured = _measure_in_child(script, REPO / "src", args.runs, label, args.model)
             if args.ref and key not in cache:
                 worktree = Path(tempfile.mkdtemp(prefix="rpg-ai-eval-"))
                 shutil.rmtree(worktree)
@@ -141,7 +172,7 @@ def main(name: str, measure):
                 columns[args.ref] = cache[key] = _measure_in_child(script, worktree / "src", args.runs, args.ref)
                 cache_path.parent.mkdir(parents=True, exist_ok=True)
                 cache_path.write_text(json.dumps(cache, indent=1))
-            columns["this tree"] = _measure_in_child(script, REPO / "src", args.runs, "this tree")
+            columns[label] = measured
         finally:
             if worktree is not None:
                 subprocess.run(

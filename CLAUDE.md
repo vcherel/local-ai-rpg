@@ -36,8 +36,9 @@ How a change here is checked, all headless and none of them loading the model. `
 
 ### scripts/eval
 The same questions asked of the real model, kept so a prompt change comes with numbers. They load the model, so they wait for the card.
-- `scripts/eval/runner.py`: the GPU claim, the comparison against a git ref (its numbers kept per commit), the table, and the per case log in `logs/eval/`
+- `scripts/eval/runner.py`: the GPU claim, the comparison against a git ref (its numbers kept per commit) or of another model file (`--model`), the table, and the per case log in `logs/eval/`
 - `scripts/eval/quest_reward.py`: quest analysis over 18 conversations: quest or not, its type, the promised reward
+- `scripts/eval/dialogue.py`: 8 turns of conversation: the wait for a reply, stray brackets, whether the conversation is read as over
 
 ### .claude
 - `.claude/skills/bughunt/SKILL.md`: `/bughunt`, find bugs by reading, fix what is approved, leave a check per bug class
