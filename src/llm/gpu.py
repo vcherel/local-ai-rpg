@@ -31,6 +31,7 @@ def _compute_pids() -> list[str]:
             capture_output=True,
             text=True,
             timeout=10,
+            check=True,
         ).stdout
     except (OSError, subprocess.SubprocessError):
         return []
